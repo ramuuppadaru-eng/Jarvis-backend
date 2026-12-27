@@ -1,4 +1,3 @@
-
 import os
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
@@ -9,6 +8,7 @@ app = FastAPI(title="JARVIS AI")
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=10000)
 
+
 @app.get("/")
 def home():
     return {
@@ -16,9 +16,11 @@ def home():
         "message": "JARVIS AI Backend is running"
     }
 
+
 @app.get("/health")
 def health():
     return {"status": "healthy"}
+
 
 @app.post("/chat")
 def chat(request: ChatRequest):
@@ -27,7 +29,7 @@ def chat(request: ChatRequest):
     if not api_key:
         raise HTTPException(
             status_code=500,
-            detail="OpenAI API key is not configured"
+            detail="OPENAI_API_KEY is missing in Render"
         )
 
     try:
@@ -37,10 +39,9 @@ def chat(request: ChatRequest):
             model="gpt-6-luna",
             instructions=(
                 "You are JARVIS, a helpful AI assistant. "
-                "Give clear, accurate and practical answers. "
-                "Do not invent live stock prices or trading signals. "
-                "Trading strategy documents and market data must "
-                "be connected separately before you can analyse them."
+                "Give clear and accurate answers. "
+                "Never invent live market prices or trading signals. "
+                "Only analyse market data when it is provided."
             ),
             input=request.message
         )
@@ -49,10 +50,10 @@ def chat(request: ChatRequest):
             "status": "success",
             "reply": response.output_text
         }
-    
-except Exception as e:
-    print("OPENAI ERROR:", type(e).__name__, str(e))
-    raise HTTPException(
-        status_code=500,
-        detail=f"AI connection error: {type(e).__name__}"
-    )
+
+    except Exception as e:
+        print("OPENAI ERROR:", type(e).__name__, str(e))
+        raise HTTPException(
+            status_code=500,
+            detail=f"AI connection error: {type(e).__name__}"
+        )
