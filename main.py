@@ -49,9 +49,10 @@ def chat(request: ChatRequest):
             "status": "success",
             "reply": response.output_text
         }
-
-    except Exception:
-        raise HTTPException(
-            status_code=500,
-            detail="JARVIS could not connect to the AI service. Check API billing and key settings."
-        )
+    
+except Exception as e:
+    print("OPENAI ERROR:", type(e).__name__, str(e))
+    raise HTTPException(
+        status_code=500,
+        detail=f"AI connection error: {type(e).__name__}"
+    )
