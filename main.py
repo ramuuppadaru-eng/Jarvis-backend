@@ -9,6 +9,20 @@ from pydantic import BaseModel, Field
 
 app = FastAPI(title="JARVIS AI")
 
+MODEL = "gemini-3.5-flash-lite"
+
+SYSTEM_INSTRUCTIONS = """
+You are JARVIS, a helpful AI assistant.
+
+Give clear, accurate and practical answers.
+Never invent live market prices or trading signals.
+Only analyse market data when it is provided.
+
+For trading analysis, strictly follow the user's
+provided supply and demand strategy rules.
+Explain uncertainty and risk clearly.
+"""
+
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=10000)
@@ -18,7 +32,8 @@ class ChatRequest(BaseModel):
 def home():
     return {
         "status": "online",
-        "message": "JARVIS AI Backend is running"
+        "message": "JARVIS AI Backend is running",
+        "ai": "Google Gemini"
     }
 
 
@@ -38,33 +53,12 @@ def chat(request: ChatRequest):
             detail="GEMINI_API_KEY is missing in Render"
         )
 
-    url = (
-        "https://generativelanguage.googleapis.com/"
-        "v1beta/models/gemini-2.5-flash-lite:generateContent"
-    )
+    url = "https://generativelanguage.googleapis.com/v1beta/interactions"
 
     payload = {
-        "systemInstruction": {
-            "parts": [{
-                "text": (
-                    "You are JARVIS, a helpful AI assistant. "
-                    "Give clear and accurate answers. "
-                    "Never invent live market prices or trading signals. "
-                    "Only analyse market data when it is provided. "
-                    "For trading analysis, follow the user's "
-                    "provided strategy rules strictly."
-                )
-            }]
-        },
-        "contents": [{
-            "parts": [{
-                "text": request.message
-            }]
-        }],
-        "generationConfig": {
-            "temperature": 0.7,
-            "maxOutputTokens": 2048
-        }
+        "model": MODEL,
+        "system_instruction": SYSTEM_INSTRUCTIONS,
+        "input": request.message
     }
 
     try:
@@ -81,9 +75,14 @@ def chat(request: ChatRequest):
         )
 
         with urllib.request.urlopen(req, timeout=60) as response:
-            result = json.loads(response.read().decode("utf-8"))
+            result = json.loads(
+                response.read().decode("utf-8")
+            )
 
-        reply = result["candidates"][0]["content"]["parts"][0]["text"]
+        reply = result.get("output_text")
+
+        if not reply:
+            raise ValueError("Gemini returned an empty response")
 
         return {
             "status": "success",
@@ -91,7 +90,9 @@ def chat(request: ChatRequest):
         }
 
     except urllib.error.HTTPError as e:
-        print("GEMINI HTTP ERROR:", e.code, e.read().decode("utf-8"))
+        error_body = e.read().decode("utf-8")
+        print("GEMINI HTTP ERROR:", e.code, error_body)
+
         raise HTTPException(
             status_code=502,
             detail=f"Gemini API error: HTTP {e.code}"
@@ -99,6 +100,7 @@ def chat(request: ChatRequest):
 
     except Exception as e:
         print("GEMINI ERROR:", type(e).__name__, str(e))
+
         raise HTTPException(
             status_code=500,
             detail=f"AI connection error: {type(e).__name__}"
