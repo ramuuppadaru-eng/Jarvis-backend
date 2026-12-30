@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 app = FastAPI(title="JARVIS AI")
 
-MODEL = "gemini-2.5-flash"
+MODEL = "gemini-3.5-flash-lite"
 
 SYSTEM_INSTRUCTIONS = """
 You are JARVIS, a helpful AI assistant.
